@@ -103,10 +103,6 @@ if command -qs kiro-cli
         alias krp "kiro-cli chat --trust-all-tools --no-interactive"
     end
 end
-if command -qs opencode
-    alias op "opencode"
-    alias opp "opencode run"
-end
 if command -qs codex
     if test -n "$_CL_PROXY_PORT"
         function co
