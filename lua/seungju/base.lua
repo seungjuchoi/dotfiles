@@ -28,22 +28,11 @@ vim.o.list = true
 vim.g.mapleader = ' '
 vim.g.maplocalleader = ' '
 vim.o.clipboard = 'unnamedplus'
-if os.getenv("TMUX") then
-  vim.g.clipboard = {
-    name = 'tmux',
-    copy = {
-      ['+'] = 'tmux load-buffer -w -',
-      ['*'] = 'tmux load-buffer -w -',
-    },
-    paste = {
-      ['+'] = 'tmux save-buffer -',
-      ['*'] = 'tmux save-buffer -',
-    },
-    cache_enabled = 1,
-  }
-elseif os.getenv("SSH_TTY") then
-  -- ssh 세션: yank 를 OSC52 로 로컬 터미널 클립보드에 보낸다.
-  -- 붙여넣기는 터미널에 클립보드를 묻지 않고 nvim 레지스터에서 가져온다.
+-- ssh·tmux·herdr 안: yank 를 OSC52 로 바깥 터미널 클립보드에 보낸다.
+-- herdr 패널은 서버 데몬의 환경을 물려받아 SSH_TTY 가 없을 수 있어서 HERDR_ENV 도 본다.
+-- tmux 를 거치면 그 tmux 에 set-clipboard on 이 필요하다.
+-- 붙여넣기는 터미널에 클립보드를 묻지 않고 nvim 레지스터에서 가져온다.
+if os.getenv("SSH_TTY") or os.getenv("TMUX") or os.getenv("HERDR_ENV") then
   local osc52 = require('vim.ui.clipboard.osc52')
   local function paste()
     return { vim.fn.split(vim.fn.getreg(''), '\n'), vim.fn.getregtype('') }
