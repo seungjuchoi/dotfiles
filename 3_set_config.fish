@@ -37,6 +37,7 @@ if not test -x ~/.local/bin/tmux-file-picker
 end
 command ln -s -f $PWD/clipsend.sh ~/.local/bin/clipsend
 command ln -s -f $PWD/ta.sh ~/.local/bin/ta
+command ln -s -f $PWD/chrome_clip.sh ~/.local/bin/chrome-clip
 command mkdir -p ~/.config/fish/completions
 command ln -s -f $PWD/clipsend_completion.fish ~/.config/fish/completions/clipsend.fish
 command ln -s -f $PWD/wezterm.lua ~/.config/wezterm/wezterm.lua
