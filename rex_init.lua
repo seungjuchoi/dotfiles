@@ -128,33 +128,45 @@ end
 
 -- f / o: tmux main 세션·herdr tz 워크스페이스처럼, 라벨 tz 세션에 zoxide tz 폴더로 새 탭.
 -- o 는 탭을 연 뒤 MAIN_AI_CMD(fish 변수, 기본 cl)를 입력한다.
-local function main_tab(ctx, ai)
+local function tz_layout(ai)
   local dir = sh_out("zoxide query tz 2>/dev/null")
-  if dir == "" then dir = pane_cwd(ctx) end
+  if dir == "" then dir = os.getenv("HOME") end
   local opts = { cwd = dir }
   if ai then
     local cmd = sh_out("fish -c 'echo $MAIN_AI_CMD' 2>/dev/null")
     if cmd == "" then cmd = "cl" end
     opts.initial_input = cmd .. "\n"
   end
-  local layout = { block = { flavor = SHELL, options = opts } }
+  return { block = { flavor = SHELL, options = opts } }
+end
 
-  local sid
+local function tz_sid()
   for _, s in ipairs(rex.call("session.list", {}).sessions or {}) do
-    if s.label == "tz" then sid = s.session_id break end
+    if s.label == "tz" then return s.session_id end
   end
-  if sid then
-    -- 다른 세션에 창을 만들려면 먼저 attach 해야 한다(안 하면 409 not attached)
-    rex.call("session.attach", { session_id = sid })
-    local win, err = rex.call("session.new_window", { session_id = sid, layout = layout, focus = true })
-    if not win then error("main_tab: " .. tostring(err)) end
-    -- window_id 를 주면 앱이 아직 새 창을 몰라 무시한다: 세션만 고르고 마지막 탭(새 창)으로 간다
-    rex.client.queue("session.select", { session_id = sid })
-    rex.client.queue("client.tab.goto", { index = -1 })
-  else
-    local s, err = rex.call("session.create", { label = "tz", initial_windows = { { layout = layout } } })
+end
+
+-- 지금 보고 있는 tz 세션에 새 창을 만들고 그 탭을 띄운다
+local function tz_tab_here(ctx, ai)
+  local sid = ctx.session_id
+  local win, err = rex.call("session.new_window", { session_id = sid, layout = tz_layout(ai), focus = true })
+  if not win then error("main_tab: " .. tostring(err)) end
+  rex.client.queue("session.select", { session_id = sid, window_id = win.window_id })
+end
+
+local function main_tab(ctx, ai)
+  local sid = tz_sid()
+  if not sid then
+    local s, err = rex.call("session.create", { label = "tz", initial_windows = { { layout = tz_layout(ai) } } })
     if not s then error("main_tab: " .. tostring(err)) end
     rex.client.queue("session.select", { session_id = s.session_id })
+  elseif ctx.session_id == sid then
+    tz_tab_here(ctx, ai)
+  else
+    -- 다른 세션에서 만들면 앱이 새 창을 모른 채 tz 의 예전 탭을 띄운다.
+    -- 그래서 먼저 tz 로 넘어간 뒤, 거기서 *_here 액션으로 새 탭을 만든다.
+    rex.client.queue("session.select", { session_id = sid })
+    rex.client.queue(ai and "main_ai_tab_here" or "main_tab_here")
   end
 end
 
@@ -162,6 +174,10 @@ rex.action{ name = "main_tab", title = "New Tab in tz",
   run = function(ctx) main_tab(ctx, false) end }
 rex.action{ name = "main_ai_tab", title = "New AI Tab in tz",
   run = function(ctx) main_tab(ctx, true) end }
+rex.action{ name = "main_tab_here", title = "New tz Tab Here",
+  run = function(ctx) tz_tab_here(ctx, false) end }
+rex.action{ name = "main_ai_tab_here", title = "New tz AI Tab Here",
+  run = function(ctx) tz_tab_here(ctx, true) end }
 
 -- e: fd+fzf 로 파일을 골라 원래 pane 에 경로를 넣는다(agent 면 @경로)
 rex.action{ name = "file_picker", title = "File Picker",
