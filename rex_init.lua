@@ -128,16 +128,37 @@ end
 
 -- f / o: tmux main 세션·herdr tz 워크스페이스처럼, 라벨 tz 세션에 zoxide tz 폴더로 새 탭.
 -- o 는 탭을 연 뒤 MAIN_AI_CMD(fish 변수, 기본 cl)를 입력한다.
-local function tz_layout(ai)
+local function tz_dir()
   local dir = sh_out("zoxide query tz 2>/dev/null")
   if dir == "" then dir = os.getenv("HOME") end
-  local opts = { cwd = dir }
-  if ai then
-    local cmd = sh_out("fish -c 'echo $MAIN_AI_CMD' 2>/dev/null")
-    if cmd == "" then cmd = "cl" end
-    opts.initial_input = cmd .. "\n"
-  end
+  return dir
+end
+
+local function ai_cmd()
+  local cmd = sh_out("fish -c 'echo $MAIN_AI_CMD' 2>/dev/null")
+  if cmd == "" then cmd = "cl" end
+  return cmd
+end
+
+local function tz_layout(ai)
+  local opts = { cwd = tz_dir() }
+  if ai then opts.initial_input = ai_cmd() .. "\n" end
   return { block = { flavor = SHELL, options = opts } }
+end
+
+-- 액션 안의 rex.call 은 *지금 보고 있는 세션의 서버*로 가고(lua 세션이면 lua),
+-- rex.exec 와 rex.client.queue 의 session.select 는 맥 기준이다.
+-- 그래서 원격 세션에서 f/o 를 누르면 맥 CLI 로 맥 서버를 직접 다룬다.
+local REX = os.getenv("HOME") .. "/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex"
+local function mac_rex(args)
+  return sh_out("'" .. REX .. "' --autostart=false " .. args)
+end
+
+local mac_host_id
+local function on_remote_server()
+  mac_host_id = mac_host_id or mac_rex("server status --json | jq -r .host_id")
+  local w = rex.call("server.status", {})
+  return mac_host_id ~= "" and w ~= nil and w.host_id ~= mac_host_id
 end
 
 local function tz_sid()
@@ -154,7 +175,22 @@ local function tz_tab_here(ctx, ai)
   rex.client.queue("session.select", { session_id = sid, window_id = win.window_id })
 end
 
+-- 원격(lua 등) 세션에서 누른 경우: 맥의 tz 로 넘어간다
+local function main_tab_from_remote(ai)
+  local sid = mac_rex("ls --json | jq -r '.sessions[] | select(.label==\"tz\") | .session_id' | head -1")
+  if sid ~= "" then
+    rex.client.queue("session.select", { session_id = sid })
+    rex.client.queue(ai and "main_ai_tab_here" or "main_tab_here")
+    return
+  end
+  sid = mac_rex("new tz --cwd '" .. tz_dir() .. "' --json | jq -r .session_id")
+  if sid == "" then error("main_tab: 맥에 tz 세션을 만들지 못함") end
+  if ai then mac_rex("send -s " .. sid .. " '" .. ai_cmd() .. "\n'") end
+  rex.client.queue("session.select", { session_id = sid })
+end
+
 local function main_tab(ctx, ai)
+  if on_remote_server() then return main_tab_from_remote(ai) end
   local sid = tz_sid()
   if not sid then
     local s, err = rex.call("session.create", { label = "tz", initial_windows = { { layout = tz_layout(ai) } } })
