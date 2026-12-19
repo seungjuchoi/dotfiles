@@ -1,0 +1,243 @@
+-- Rex keybindings migrated from tmux, Herdr, Ghostty, WezTerm and iTerm2.
+-- tmux and Herdr share the prefix ctrl+t; where both bound a key, Herdr's binding is kept.
+
+------------------------------------------------------------------------
+-- tmux (~/.tmux.conf)
+------------------------------------------------------------------------
+rex.bind("ctrl+t>ctrl+t", "pane.send_key", { key = "ctrl+t" })                 -- :3 send-prefix
+rex.bind("ctrl+t>shift+5", "pane.split", { direction = "right" })              -- :53
+rex.bind("ctrl+t>ctrl+shift+-", "pane.split", { direction = "down" })          -- :59
+rex.bind("ctrl+t>ctrl+/", "pane.split", { direction = "down" })                -- :60
+rex.bind("ctrl+shift+up", "pane.resize", { amount = 5, direction = "up" })     -- :161
+rex.bind("ctrl+shift+down", "pane.resize", { amount = 5, direction = "down" }) -- :162
+rex.bind("ctrl+shift+left", "pane.resize", { amount = 5, direction = "left" }) -- :163
+rex.bind("ctrl+shift+right", "pane.resize", { amount = 5, direction = "right" }) -- :164
+
+------------------------------------------------------------------------
+-- Herdr (~/.config/herdr/config.toml)
+------------------------------------------------------------------------
+rex.bind("ctrl+t>s", "client.settings")
+rex.bind("ctrl+t>ctrl+s", "client.settings")
+rex.bind("ctrl+t>w", "session.switch")
+rex.bind("ctrl+t>ctrl+w", "session.switch")
+rex.bind("ctrl+,", "session.switch")
+rex.bind("ctrl+t>g", "client.sidebar.activity.toggle")       -- 원래 session.switch
+rex.bind("ctrl+t>ctrl+g", "client.sidebar.activity.toggle")  -- 원래 session.switch
+rex.bind("ctrl+t>c", "client.tab.new")
+rex.bind("ctrl+t>ctrl+c", "client.tab.new")
+rex.bind("ctrl+t>[", "client.tab.previous")
+rex.bind("ctrl+t>ctrl+[", "client.tab.previous")
+rex.bind("ctrl+t>]", "client.tab.next")
+rex.bind("ctrl+t>ctrl+]", "client.tab.next")
+rex.bind("ctrl+t>ctrl+5", "client.tab.next")
+rex.bind("ctrl+t>h", "pane.focus", { direction = "left" })
+rex.bind("ctrl+t>ctrl+h", "pane.focus", { direction = "left" })
+rex.bind("ctrl+t>backspace", "pane.focus", { direction = "left" })
+rex.bind("ctrl+t>j", "pane.focus", { direction = "down" })
+rex.bind("ctrl+t>ctrl+j", "pane.focus", { direction = "down" })
+rex.bind("ctrl+t>k", "pane.focus", { direction = "up" })
+rex.bind("ctrl+t>ctrl+k", "pane.focus", { direction = "up" })
+rex.bind("ctrl+t>l", "pane.focus", { direction = "right" })
+rex.bind("ctrl+t>ctrl+l", "pane.focus", { direction = "right" })
+rex.bind("ctrl+t>v", "pane.split", { direction = "right" })
+rex.bind("ctrl+t>ctrl+v", "pane.split", { direction = "right" })
+rex.bind("ctrl+t>-", "pane.split", { direction = "down" })
+rex.bind("ctrl+t>ctrl+-", "pane.split", { direction = "down" })
+rex.bind("ctrl+t>shift+'", "pane.split", { direction = "down" })
+rex.bind("ctrl+t>x", "pane.close")
+rex.bind("ctrl+t>ctrl+x", "pane.close")
+rex.bind("ctrl+t>z", "pane.zoom")
+rex.bind("ctrl+t>ctrl+z", "pane.zoom")
+
+rex.mode("resize", { exclusive = true })
+rex.bind("resize/enter", "client.mode.exit")
+rex.bind("resize/escape", "client.mode.exit")
+rex.bind("ctrl+t>r", "client.mode.enter", { name = "resize" })
+rex.bind("ctrl+t>ctrl+r", "client.mode.enter", { name = "resize" })
+rex.bind("resize/left", "pane.resize", { direction = "left" })
+rex.bind("resize/down", "pane.resize", { direction = "down" })
+rex.bind("resize/up", "pane.resize", { direction = "up" })
+rex.bind("resize/right", "pane.resize", { direction = "right" })
+
+rex.bind("ctrl+t>b", "client.sidebar.toggle")
+rex.bind("ctrl+t>ctrl+b", "client.sidebar.toggle")
+
+------------------------------------------------------------------------
+-- Ghostty (~/.config/ghostty/config)
+------------------------------------------------------------------------
+rex.bind("shift+cmd+h", "pane.focus", { direction = "left" })
+rex.bind("shift+cmd+j", "pane.focus", { direction = "down" })
+rex.bind("shift+cmd+k", "pane.focus", { direction = "up" })
+rex.bind("shift+cmd+l", "pane.focus", { direction = "right" })
+
+------------------------------------------------------------------------
+-- WezTerm (~/.config/wezterm/wezterm.lua)
+------------------------------------------------------------------------
+rex.bind("cmd+backspace", "pane.send_key", { key = "ctrl+u" })                 -- :46
+rex.bind("ctrl+shift+[", "client.tab.move", { direction = "backward" })        -- :55
+rex.bind("ctrl+shift+]", "client.tab.move", { direction = "forward" })         -- :59
+
+------------------------------------------------------------------------
+-- iTerm2 (GlobalKeyMap)
+------------------------------------------------------------------------
+rex.bind("cmd+right", "pane.focus_next")                                       -- 0xf703-0x300000, action 0
+rex.bind("cmd+left", "pane.focus_previous")                                    -- 0xf702-0x300000, action 2
+rex.bind("shift+cmd+right", "client.tab.move", { direction = "forward" })      -- 0xf703-0x320000, action 34
+rex.bind("shift+cmd+left", "client.tab.move", { direction = "backward" })      -- 0xf702-0x320000, action 33
+
+------------------------------------------------------------------------
+-- herdr [[keys.command]] 이식: f·o 탭, e 파일 피커, y lazygit, u yazi, space 복사 모드
+------------------------------------------------------------------------
+local TERM = "com.superlogical.terminal"
+local SHELL = TERM .. ".shell"
+local BIN = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
+
+-- 지금 pane 의 실제 작업 폴더(전면 프로그램 cwd → 셸이 알린 pwd → 홈)
+local function pane_cwd(ctx)
+  local ok, p = pcall(rex.block.call, TERM, "process", { block_id = ctx.block_id })
+  if ok and type(p) == "table" and p.foreground and p.foreground.cwd then
+    return p.foreground.cwd
+  end
+  local ok2, w = pcall(rex.block.call, TERM, "pwd", { block_id = ctx.block_id })
+  if ok2 and type(w) == "table" and type(w.pwd) == "string" then
+    local path = w.pwd:gsub("^file://[^/]*", ""):gsub("%%(%x%x)", function(h)
+      return string.char(tonumber(h, 16))
+    end)
+    if path ~= "" then return path end
+  end
+  return os.getenv("HOME")
+end
+
+local function sh_out(cmd)
+  local r = rex.exec({ "/bin/sh", "-c", cmd }, { env = { PATH = BIN }, timeout = 5 })
+  if r and r.ok then return (r.stdout or ""):gsub("%s+$", "") end
+  return ""
+end
+
+-- 화면 가운데 떠 있는 팝업 pane(프로그램이 끝나면 닫힘)
+local function popup(ctx, command, cwd, w, h, env)
+  return rex.call("session.new_layer", {
+    session_id = ctx.session_id,
+    bounds = { (1 - w) / 2, (1 - h) / 2, w, h },
+    focus = true,
+    layout = { block = { flavor = SHELL, options = {
+      command = command, cwd = cwd, path_prepend = { "/opt/homebrew/bin" }, env = env,
+    } } },
+  })
+end
+
+-- f / o: tmux main 세션·herdr tz 워크스페이스처럼, 라벨 tz 세션에 zoxide tz 폴더로 새 탭.
+-- o 는 탭을 연 뒤 MAIN_AI_CMD(fish 변수, 기본 cl)를 입력한다.
+local function main_tab(ctx, ai)
+  local dir = sh_out("zoxide query tz 2>/dev/null")
+  if dir == "" then dir = pane_cwd(ctx) end
+  local opts = { cwd = dir }
+  if ai then
+    local cmd = sh_out("fish -c 'echo $MAIN_AI_CMD' 2>/dev/null")
+    if cmd == "" then cmd = "cl" end
+    opts.initial_input = cmd .. "\n"
+  end
+  local layout = { block = { flavor = SHELL, options = opts } }
+
+  local sid
+  for _, s in ipairs(rex.call("session.list", {}).sessions or {}) do
+    if s.label == "tz" then sid = s.session_id break end
+  end
+  if sid then
+    -- 다른 세션에 창을 만들려면 먼저 attach 해야 한다(안 하면 409 not attached)
+    rex.call("session.attach", { session_id = sid })
+    local win, err = rex.call("session.new_window", { session_id = sid, layout = layout, focus = true })
+    if not win then error("main_tab: " .. tostring(err)) end
+    -- window_id 를 주면 앱이 아직 새 창을 몰라 무시한다: 세션만 고르고 마지막 탭(새 창)으로 간다
+    rex.client.queue("session.select", { session_id = sid })
+    rex.client.queue("client.tab.goto", { index = -1 })
+  else
+    local s, err = rex.call("session.create", { label = "tz", initial_windows = { { layout = layout } } })
+    if not s then error("main_tab: " .. tostring(err)) end
+    rex.client.queue("session.select", { session_id = s.session_id })
+  end
+end
+
+rex.action{ name = "main_tab", title = "New Tab in tz",
+  run = function(ctx) main_tab(ctx, false) end }
+rex.action{ name = "main_ai_tab", title = "New AI Tab in tz",
+  run = function(ctx) main_tab(ctx, true) end }
+
+-- e: fd+fzf 로 파일을 골라 원래 pane 에 경로를 넣는다(agent 면 @경로)
+rex.action{ name = "file_picker", title = "File Picker",
+  run = function(ctx)
+    popup(ctx, { os.getenv("HOME") .. "/.config/rex/file-picker.sh" }, pane_cwd(ctx), 0.7, 0.7,
+      { REX_TARGET_BLOCK = ctx.block_id })
+  end }
+
+rex.action{ name = "lazygit_popup", title = "lazygit",
+  run = function(ctx) popup(ctx, { "lazygit" }, pane_cwd(ctx), 0.9, 0.85) end }
+rex.action{ name = "yazi_popup", title = "yazi",
+  run = function(ctx) popup(ctx, { "yazi" }, pane_cwd(ctx), 0.9, 0.85) end }
+
+local herdr_cmds = {
+  { "f", "main_tab" },
+  { "o", "main_ai_tab" },
+  { "e", "file_picker" },
+  { "y", "lazygit_popup" },
+  { "u", "yazi_popup" },
+}
+for _, b in ipairs(herdr_cmds) do
+  rex.bind("ctrl+t>" .. b[1], b[2])
+  rex.bind("ctrl+t>ctrl+" .. b[1], b[2])
+end
+
+-- space: 키보드로 스크롤백 보기 (herdr copy_mode)
+rex.bind("ctrl+t>space", "pane.copy_mode.enter")
+rex.bind("ctrl+t>ctrl+space", "pane.copy_mode.enter")
+
+------------------------------------------------------------------------
+-- 한글 입력 상태용: 글자 대신 키 위치([KeyX])로 같은 동작을 한 번 더 묶는다
+------------------------------------------------------------------------
+local hangul = {
+  { "s", "client.settings" },
+  { "w", "session.switch" },
+  { "g", "client.sidebar.activity.toggle" },
+  { "c", "client.tab.new" },
+  { "h", "pane.focus", { direction = "left" } },
+  { "j", "pane.focus", { direction = "down" } },
+  { "k", "pane.focus", { direction = "up" } },
+  { "l", "pane.focus", { direction = "right" } },
+  { "v", "pane.split", { direction = "right" } },
+  { "x", "pane.close" },
+  { "z", "pane.zoom" },
+  { "r", "client.mode.enter", { name = "resize" } },
+  { "b", "client.sidebar.toggle" },
+  { "f", "main_tab" },
+  { "o", "main_ai_tab" },
+  { "e", "file_picker" },
+  { "y", "lazygit_popup" },
+  { "u", "yazi_popup" },
+}
+for _, b in ipairs(hangul) do
+  local key = "[Key" .. string.upper(b[1]) .. "]"
+  rex.bind("ctrl+[KeyT]>" .. key, b[2], b[3])
+  rex.bind("ctrl+[KeyT]>ctrl+" .. key, b[2], b[3])
+end
+rex.bind("ctrl+[KeyT]>ctrl+[KeyT]", "pane.send_key", { key = "ctrl+t" })
+
+-- 기호·특수 키도 한글 상태에선 prefix 가 ctrl+[KeyT] 로만 잡히니 같은 물리 키로 한 번 더 묶는다
+local hangul_raw = {
+  { "[Minus]", "pane.split", { direction = "down" } },
+  { "ctrl+[Minus]", "pane.split", { direction = "down" } },
+  { "ctrl+shift+[Minus]", "pane.split", { direction = "down" } },
+  { "ctrl+[Slash]", "pane.split", { direction = "down" } },
+  { "shift+[Quote]", "pane.split", { direction = "down" } },
+  { "shift+[Digit5]", "pane.split", { direction = "right" } },
+  { "[BracketLeft]", "client.tab.previous" },
+  { "ctrl+[BracketLeft]", "client.tab.previous" },
+  { "[BracketRight]", "client.tab.next" },
+  { "ctrl+[BracketRight]", "client.tab.next" },
+  { "ctrl+[Digit5]", "client.tab.next" },
+  { "[Backspace]", "pane.focus", { direction = "left" } },
+  { "[Space]", "pane.copy_mode.enter" },
+  { "ctrl+[Space]", "pane.copy_mode.enter" },
+}
+for _, b in ipairs(hangul_raw) do
+  rex.bind("ctrl+[KeyT]>" .. b[1], b[2], b[3])
+end

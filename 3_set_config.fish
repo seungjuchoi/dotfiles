@@ -56,6 +56,17 @@ command mkdir -p ~/.config/herdr
 command ln -s -f $PWD/herdr_config.toml ~/.config/herdr/config.toml
 command ln -s -f $PWD/herdr_main_tab.sh ~/.config/herdr/main-tab.sh
 command ln -s -f $PWD/herdr_file_picker.sh ~/.config/herdr/file-picker.sh
+# Rex 키맵(herdr·tmux 키 이식, ctrl+t f/o/e/y/u, 한글 상태 물리 키). 바꾼 뒤 rex config reload.
+# 이 호스트에서 따로 만든 init.lua 가 있으면 덮지 않고 .bak 으로 남긴다.
+command mkdir -p ~/.config/rex
+if test -f ~/.config/rex/init.lua; and not test -L ~/.config/rex/init.lua
+    command mv ~/.config/rex/init.lua ~/.config/rex/init.lua.bak-(date +%Y%m%d)
+end
+command ln -s -f $PWD/rex_init.lua ~/.config/rex/init.lua
+command ln -s -f $PWD/rex_file_picker.sh ~/.config/rex/file-picker.sh
+if type -q rex
+    command rex config reload >/dev/null 2>&1
+end
 # lazygit 설정. 복사는 OSC52. macOS lazygit 은 XDG_CONFIG_HOME 이 없으면 ~/Library/Application Support 만 읽는다.
 command mkdir -p ~/.config/lazygit
 command ln -s -f $PWD/lazygit_config.yml ~/.config/lazygit/config.yml
