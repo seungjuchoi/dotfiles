@@ -171,27 +171,16 @@ end
 -- 그래서 세션의 탭 순서에서 새 창의 번호(1부터)를 찾아 앱 액션 client.tab.goto 로 간다.
 -- client.tab.goto 는 앱이 지금 보고 있는 세션 안에서 움직인다.
 -- 로컬 서버는 응답이 빨라 앱이 새 창 이벤트를 받기 전에 goto 가 돌 수 있으니 잠깐 기다린다.
-local TAB_LOG = os.getenv("HOME") .. "/.local/state/rex-main-tab.log"
-local function tab_log(msg)
-  rex.exec({ "/bin/sh", "-c", 'mkdir -p "$(dirname "$1")"; printf "%s %s\\n" "$(date +%H:%M:%S)" "$2" >> "$1"', "sh", TAB_LOG, msg },
-    { env = { PATH = BIN }, timeout = 2 })
-end
-
 local function goto_window(sid, window_id)
   pcall(rex.call, "session.focus_window", { session_id = sid, window_id = window_id })
   -- init.lua 환경에는 rex.sleep 이 없다(스크립트 전용). 그래서 셸 sleep 으로 기다린다.
   rex.exec({ "/bin/sleep", "0.3" }, { timeout = 2 })
   local view = rex.call("session.view", { session_id = sid })
   local index = -1
-  local n = 0
   for i, w in ipairs((view and view.windows) or {}) do
-    n = i
-    if w.window_id == window_id then index = i end
+    if w.window_id == window_id then index = i break end
   end
-  local ok, err = pcall(rex.client.queue, "client.tab.goto", { index = index })
-  tab_log(string.format("goto sid=%s win=%s index=%d/%d active=%s queue=%s",
-    sid:sub(-6), window_id:sub(-6), index, n, tostring(view and view.active_window_id):sub(-6),
-    ok and "ok" or tostring(err)))
+  rex.client.queue("client.tab.goto", { index = index })
 end
 
 -- tz 세션(이미 보고 있는 상태)에 새 창을 만들고 그 탭을 띄운다
@@ -219,11 +208,8 @@ local function main_tab_from_remote(ctx, ai)
 end
 
 local function main_tab(ctx, ai)
-  local remote = on_remote_server()
-  tab_log(string.format("main_tab ctx_sid=%s remote=%s", tostring(ctx.session_id):sub(-6), tostring(remote)))
-  if remote then return main_tab_from_remote(ctx, ai) end
+  if on_remote_server() then return main_tab_from_remote(ctx, ai) end
   local sid = tz_sid()
-  tab_log("local tz_sid=" .. tostring(sid):sub(-6))
   if not sid then
     local s, err = rex.call("session.create", { label = "tz", initial_windows = { { layout = tz_layout(ai) } } })
     if not s then error("main_tab: " .. tostring(err)) end
