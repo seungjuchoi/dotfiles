@@ -148,7 +148,7 @@ end
 
 -- 액션 안의 rex.call 은 *지금 보고 있는 세션의 서버*로 가고(lua 세션이면 lua),
 -- rex.exec 와 rex.client.queue 의 session.select 는 맥 기준이다.
--- 그래서 원격 세션에서 f/o 를 누르면 맥 CLI 로 맥 서버를 직접 다룬다.
+-- 원격 여부는 맥 CLI 로 얻은 맥 host_id 와 지금 서버의 host_id 를 비교해 가린다.
 local REX = os.getenv("HOME") .. "/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex"
 local function mac_rex(args)
   return sh_out("'" .. REX .. "' --autostart=false " .. args)
@@ -167,31 +167,63 @@ local function tz_sid()
   end
 end
 
--- 지금 보고 있는 tz 세션에 새 창을 만들고 그 탭을 띄운다
-local function tz_tab_here(ctx, ai)
-  local sid = ctx.session_id
-  local win, err = rex.call("session.new_window", { session_id = sid, layout = tz_layout(ai), focus = true })
-  if not win then error("main_tab: " .. tostring(err)) end
-  rex.client.queue("session.select", { session_id = sid, window_id = win.window_id })
+-- 앱은 서버의 활성 창 변화나 session.select 의 window_id 로는 새 탭을 띄우지 않는다.
+-- 그래서 세션의 탭 순서에서 새 창의 번호(1부터)를 찾아 앱 액션 client.tab.goto 로 간다.
+-- client.tab.goto 는 앱이 지금 보고 있는 세션 안에서 움직인다.
+-- 로컬 서버는 응답이 빨라 앱이 새 창 이벤트를 받기 전에 goto 가 돌 수 있으니 잠깐 기다린다.
+local TAB_LOG = os.getenv("HOME") .. "/.local/state/rex-main-tab.log"
+local function tab_log(msg)
+  rex.exec({ "/bin/sh", "-c", 'mkdir -p "$(dirname "$1")"; printf "%s %s\\n" "$(date +%H:%M:%S)" "$2" >> "$1"', "sh", TAB_LOG, msg },
+    { env = { PATH = BIN }, timeout = 2 })
 end
 
--- 원격(lua 등) 세션에서 누른 경우: 맥의 tz 로 넘어간다
-local function main_tab_from_remote(ai)
-  local sid = mac_rex("ls --json | jq -r '.sessions[] | select(.label==\"tz\") | .session_id' | head -1")
-  if sid ~= "" then
-    rex.client.queue("session.select", { session_id = sid })
-    rex.client.queue(ai and "main_ai_tab_here" or "main_tab_here")
-    return
+local function goto_window(sid, window_id)
+  pcall(rex.call, "session.focus_window", { session_id = sid, window_id = window_id })
+  -- init.lua 환경에는 rex.sleep 이 없다(스크립트 전용). 그래서 셸 sleep 으로 기다린다.
+  rex.exec({ "/bin/sleep", "0.3" }, { timeout = 2 })
+  local view = rex.call("session.view", { session_id = sid })
+  local index = -1
+  local n = 0
+  for i, w in ipairs((view and view.windows) or {}) do
+    n = i
+    if w.window_id == window_id then index = i end
   end
-  sid = mac_rex("new tz --cwd '" .. tz_dir() .. "' --json | jq -r .session_id")
-  if sid == "" then error("main_tab: 맥에 tz 세션을 만들지 못함") end
-  if ai then mac_rex("send -s " .. sid .. " '" .. ai_cmd() .. "\n'") end
-  rex.client.queue("session.select", { session_id = sid })
+  local ok, err = pcall(rex.client.queue, "client.tab.goto", { index = index })
+  tab_log(string.format("goto sid=%s win=%s index=%d/%d active=%s queue=%s",
+    sid:sub(-6), window_id:sub(-6), index, n, tostring(view and view.active_window_id):sub(-6),
+    ok and "ok" or tostring(err)))
+end
+
+-- tz 세션(이미 보고 있는 상태)에 새 창을 만들고 그 탭을 띄운다
+local function tz_tab_here(ctx, ai)
+  local sid = tz_sid() or ctx.session_id
+  local win, err = rex.call("session.new_window", { session_id = sid, layout = tz_layout(ai), focus = true })
+  if not win then error("main_tab: " .. tostring(err)) end
+  goto_window(sid, win.window_id)
+end
+
+-- 원격(m1 등) 세션에서 누른 경우: 그 원격 서버의 지금 세션에 새 탭을 연다.
+-- 맥 경로(zoxide tz)는 원격에 없을 수 있으니 지금 pane 의 원격 cwd 를 쓴다.
+-- rex.client.queue("session.select") 는 맥 기준이라 원격 session_id 를 못 찾고
+-- Action Failed 가 난다. 그래서 포커스는 goto_window(탭 번호 이동)로 옮긴다.
+local function main_tab_from_remote(ctx, ai)
+  local opts = { cwd = pane_cwd(ctx) }
+  if ai then opts.initial_input = ai_cmd() .. "\n" end
+  local win, err = rex.call("session.new_window", {
+    session_id = ctx.session_id,
+    layout = { block = { flavor = SHELL, options = opts } },
+    focus = true,
+  })
+  if not win then error("main_tab: " .. tostring(err)) end
+  goto_window(ctx.session_id, win.window_id)
 end
 
 local function main_tab(ctx, ai)
-  if on_remote_server() then return main_tab_from_remote(ai) end
+  local remote = on_remote_server()
+  tab_log(string.format("main_tab ctx_sid=%s remote=%s", tostring(ctx.session_id):sub(-6), tostring(remote)))
+  if remote then return main_tab_from_remote(ctx, ai) end
   local sid = tz_sid()
+  tab_log("local tz_sid=" .. tostring(sid):sub(-6))
   if not sid then
     local s, err = rex.call("session.create", { label = "tz", initial_windows = { { layout = tz_layout(ai) } } })
     if not s then error("main_tab: " .. tostring(err)) end
