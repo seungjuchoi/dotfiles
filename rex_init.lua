@@ -1,4 +1,4 @@
--- Rex keybindings migrated from tmux, Herdr, Ghostty and WezTerm.
+-- Rex keybindings migrated from tmux, Herdr and Ghostty.
 -- tmux and Herdr share the prefix ctrl+t; where both bound a key, Herdr's binding is kept.
 
 ------------------------------------------------------------------------
@@ -69,13 +69,6 @@ rex.bind("shift+cmd+h", "pane.focus", { direction = "left" })
 rex.bind("shift+cmd+j", "pane.focus", { direction = "down" })
 rex.bind("shift+cmd+k", "pane.focus", { direction = "up" })
 rex.bind("shift+cmd+l", "pane.focus", { direction = "right" })
-
-------------------------------------------------------------------------
--- WezTerm (~/.config/wezterm/wezterm.lua)
-------------------------------------------------------------------------
-rex.bind("cmd+backspace", "pane.send_key", { key = "ctrl+u" })                 -- :46
-rex.bind("ctrl+shift+[", "client.tab.move", { direction = "backward" })        -- :55
-rex.bind("ctrl+shift+]", "client.tab.move", { direction = "forward" })         -- :59
 
 ------------------------------------------------------------------------
 -- herdr [[keys.command]] 이식: f·o 탭, e 파일 피커, y lazygit, u yazi, space 복사 모드
