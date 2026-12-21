@@ -1,4 +1,4 @@
--- Rex keybindings migrated from tmux, Herdr, Ghostty, WezTerm and iTerm2.
+-- Rex keybindings migrated from tmux, Herdr, Ghostty and WezTerm.
 -- tmux and Herdr share the prefix ctrl+t; where both bound a key, Herdr's binding is kept.
 
 ------------------------------------------------------------------------
@@ -76,14 +76,6 @@ rex.bind("shift+cmd+l", "pane.focus", { direction = "right" })
 rex.bind("cmd+backspace", "pane.send_key", { key = "ctrl+u" })                 -- :46
 rex.bind("ctrl+shift+[", "client.tab.move", { direction = "backward" })        -- :55
 rex.bind("ctrl+shift+]", "client.tab.move", { direction = "forward" })         -- :59
-
-------------------------------------------------------------------------
--- iTerm2 (GlobalKeyMap)
-------------------------------------------------------------------------
-rex.bind("cmd+right", "pane.focus_next")                                       -- 0xf703-0x300000, action 0
-rex.bind("cmd+left", "pane.focus_previous")                                    -- 0xf702-0x300000, action 2
-rex.bind("shift+cmd+right", "client.tab.move", { direction = "forward" })      -- 0xf703-0x320000, action 34
-rex.bind("shift+cmd+left", "client.tab.move", { direction = "backward" })      -- 0xf702-0x320000, action 33
 
 ------------------------------------------------------------------------
 -- herdr [[keys.command]] 이식: f·o 탭, e 파일 피커, y lazygit, u yazi, space 복사 모드
